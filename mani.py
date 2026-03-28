@@ -1,40 +1,51 @@
-from fastapi import FastAPI
-import uvicorn
-import auth 
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+from textblob import TextBlob
+import auth
 
-app = FastAPI(title="Secure AI SaaS Boilerplate")
+app = FastAPI()
 
-users_db = []
+# نموذج بيانات المستخدم
+class User(BaseModel):
+    username: str
+    password: str
 
-@app.get("/")
-def home():
-    return {"status": "AI System Online", "security": "Active"}
-
-# 1. نظام التسجيل (تم إنجازه)
+# مسار تسجيل مستخدم جديد
 @app.post("/register")
-def register_user(username: str, password: str):
-    hashed_password = auth.get_password_hash(password)
-    user_data = {"username": username, "password_secure": hashed_password}
-    users_db.append(user_data)
-    return {"message": "Success", "user": username}
+def register(user: User):
+    if auth.register_user(user.username, user.password):
+        return {"message": f"User {user.username} registered successfully!"}
+    raise HTTPException(status_code=400, detail="Username already exists")
 
-# 2. نظام الذكاء الجديد (AI Analysis)
-@app.get("/ai-analyze")
-def ai_analyze(text_input: str):
-    # محاكاة ذكاء اصطناعي يحلل قوة الفكرة أو النص
-    word_count = len(text_input.split())
-    sentiment = "Positive" if "good" in text_input.lower() or "نجاح" in text_input else "Neutral"
+# مسار تسجيل الدخول
+@app.post("/login")
+def login(user: User):
+    if auth.verify_user(user.username, user.password):
+        return {"status": "success", "message": "Welcome to SecureAI!"}
+    raise HTTPException(status_code=401, detail="Invalid credentials")
+
+# مسار تحليل النصوص بالذكاء الاصطناعي
+@app.get("/analyze/{text}")
+def analyze_text(text: str):
+    # استخدام محرك TextBlob لتحليل المشاعر (Sentiment Analysis)
+    blob = TextBlob(text)
+    sentiment_score = blob.sentiment.polarity 
     
+    # تحديد النتيجة بناءً على الرقم المستخرج
+    if sentiment_score > 0.1:
+        sentiment = "Positive"
+    elif sentiment_score < -0.1:
+        sentiment = "Negative"
+    else:
+        sentiment = "Neutral"
+        
     return {
-        "analysis": "AI Engine Result",
-        "input_length": word_count,
-        "sentiment_score": sentiment,
-        "ai_advice": f"Your input '{text_input}' has been processed securely."
+        "text": text,
+        "sentiment": sentiment,
+        "precise_score": round(sentiment_score, 2),
+        "engine": "SecureAI-V1",
+        "status": "Verified"
     }
-
-@app.get("/users")
-def get_all_users():
-    return {"database": users_db}
-
 if __name__ == "__main__":
+    import uvicorn
     uvicorn.run(app, host="127.0.0.1", port=8000)
